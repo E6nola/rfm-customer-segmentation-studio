@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RFM Customer Segmentation &amp; K-Means Cohort Explorer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312263A'/%3E%3Ccircle cx='11' cy='20' r='4' fill='%2316587B'/%3E%3Ccircle cx='21' cy='12' r='5' fill='%23FAF8F5'/%3E%3Cpath d='M7 25h18' stroke='%2394A3B8' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-block">
+        <span class="eyebrow">Information Systems &middot; CRM &amp; Retail Analytics</span>
+        <h1>RFM Customer Segmentation &amp; K-Means Cohort Explorer</h1>
+      </div>
+      <div class="topbar-actions">
+        <button id="resetDemoBtn" type="button" class="btn btn-secondary">Reset Demo</button>
+        <button id="exportCsvBtn" type="button" class="btn btn-primary">Export Scored CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-grid">
+    <!-- Dataset Summary Banner -->
+    <section class="card summary-banner" aria-label="Dataset Cohort Overview">
+      <div class="summary-meta">
+        <div>
+          <span class="badge-pill" id="datasetModeBadge">Preloaded Cohort: 4,275 Buyers (36 Sample Records Active)</span>
+          <p class="summary-subtitle">
+            Interactive Recency-Frequency-Monetary scoring engine with K-Means centroid clustering (k = 4). Adjust dimension weights or paste custom transaction CSV rows to recompute customer segments in real time.
+          </p>
+        </div>
+        <div class="summary-stats" id="kpiStrip">
+          <div class="kpi-box">
+            <span class="kpi-label">Active Cohort Size</span>
+            <strong class="kpi-value" id="kpiTotalBuyers">4,275</strong>
+            <span class="kpi-sub" id="kpiSampleNote">36 representative profiles</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Total Cohort Spend</span>
+            <strong class="kpi-value" id="kpiTotalSpend">$0</strong>
+            <span class="kpi-sub" id="kpiAvgSpend">Avg $0 / buyer</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Champions Share</span>
+            <strong class="kpi-value" id="kpiChampionsPct">0%</strong>
+            <span class="kpi-sub" id="kpiChampionsCount">0 buyers</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">At-Risk Exposure</span>
+            <strong class="kpi-value" id="kpiAtRiskSpend">$0</strong>
+            <span class="kpi-sub" id="kpiAtRiskCount">0 buyers</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls + Visualization Row -->
+    <section class="workspace-two-col">
+      <aside class="card controls-panel" aria-label="RFM Weights and Custom CSV">
+        <div class="card-header">
+          <h2>Model Weights &amp; Parameters</h2>
+          <span class="mono-tag" id="weightSumTag">Normalized 100%</span>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-row">
+            <label for="recencyWeight">Recency Weight (R) <span class="hint">lower days = higher score</span></label>
+            <strong class="mono-val" id="recencyWeightVal">1.2x</strong>
+          </div>
+          <input id="recencyWeight" type="range" min="0.5" max="3.0" step="0.1" value="1.2">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-row">
+            <label for="frequencyWeight">Frequency Weight (F) <span class="hint">repeat order cadence</span></label>
+            <strong class="mono-val" id="frequencyWeightVal">1.0x</strong>
+          </div>
+          <input id="frequencyWeight" type="range" min="0.5" max="3.0" step="0.1" value="1.0">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-row">
+            <label for="monetaryWeight">Monetary Weight (M) <span class="hint">lifetime order value</span></label>
+            <strong class="mono-val" id="monetaryWeightVal">1.4x</strong>
+          </div>
+          <input id="monetaryWeight" type="range" min="0.5" max="3.0" step="0.1" value="1.4">
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="csv-ingest">
+          <div class="card-header compact">
+            <h3>Custom CSV Sample Paste</h3>
+            <button id="loadTemplateCsvBtn" type="button" class="link-btn">Load Sample CSV</button>
+          </div>
+          <p class="field-help">Format: <code>customer_id,name,region,recency_days,frequency,monetary</code></p>
+          <textarea id="csvInput" rows="5" placeholder="CUST-901,Nadia Putri,Jakarta,4,18,2450&#10;CUST-902,Bima Pratama,Surabaya,120,2,180"></textarea>
+          <div class="csv-actions">
+            <button id="applyCsvBtn" type="button" class="btn btn-secondary">Apply Custom CSV</button>
+            <span class="status-msg" id="csvStatusMsg" aria-live="polite"></span>
+          </div>
+        </div>
+      </aside>
+
+      <section class="card chart-panel" aria-label="K-Means Cluster Quadrant Distribution">
+        <div class="card-header">
+          <div>
+            <h2>K-Means Cluster Distribution (Frequency vs. Monetary)</h2>
+            <p class="card-sub">Bubble radius reflects weighted RFM score; dashed crosshairs show cohort medians; diamonds mark cluster centroids.</p>
+          </div>
+          <div class="legend-inline" id="chartLegend">
+            <span class="legend-item"><i class="dot dot-champions"></i>Champions</span>
+            <span class="legend-item"><i class="dot dot-loyal"></i>Loyal</span>
+            <span class="legend-item"><i class="dot dot-potential"></i>Potential</span>
+            <span class="legend-item"><i class="dot dot-atrisk"></i>At-Risk</span>
+          </div>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="rfmClusterSvg" viewBox="0 0 680 380" role="img" aria-label="RFM K-Means cluster scatter chart"></svg>
+        </div>
+
+        <div class="chart-inspector" id="chartInspector">
+          Hover or click a customer node in the chart to inspect exact RFM vector and cluster centroid distance.
+        </div>
+      </section>
+    </section>
+
+    <!-- Actionable Marketing Playbook -->
+    <section class="card playbook-section" aria-label="Actionable Marketing Playbook">
+      <div class="card-header">
+        <div>
+          <h2>Actionable Marketing Playbook by Segment</h2>
+          <p class="card-sub">Click any segment card to filter the customer cohort table below.</p>
+        </div>
+        <span class="mono-tag" id="playbookSummaryTag">4 K-Means Clusters</span>
+      </div>
+      <div class="playbook-grid" id="playbookGrid"></div>
+    </section>
+
+    <!-- Search & Filter Table -->
+    <section class="card table-section" aria-label="Customer RFM Cohort Table">
+      <div class="table-toolbar">
+        <div>
+          <h2>Scored Customer Cohort Records</h2>
+          <p class="card-sub" id="tableCountLabel">Showing 36 records</p>
+        </div>
+        <div class="filter-controls">
+          <input id="searchInput" type="search" placeholder="Search ID, customer, or region..." aria-label="Search customers">
+          <div class="segment-pills" role="group" aria-label="Filter by segment">
+            <button type="button" class="pill active" data-segment="All">All</button>
+            <button type="button" class="pill" data-segment="Champions">Champions</button>
+            <button type="button" class="pill" data-segment="Loyal">Loyal</button>
+            <button type="button" class="pill" data-segment="Potential">Potential</button>
+            <button type="button" class="pill" data-segment="At-Risk">At-Risk</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer ID</th>
+              <th>Customer</th>
+              <th>Region</th>
+              <th class="num">Recency (d)</th>
+              <th class="num">Frequency</th>
+              <th class="num">Monetary</th>
+              <th class="num">R / F / M</th>
+              <th class="num">Weighted Score</th>
+              <th>Segment</th>
+            </tr>
+          </thead>
+          <tbody id="cohortTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <span>RFM Customer Segmentation &amp; K-Means Cohort Explorer &middot; Built by Muhammad Sultan Hafidz Herawan (E6nola)</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
